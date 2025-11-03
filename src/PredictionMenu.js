@@ -89,7 +89,7 @@ const PredictionMenu = () => {
           ) : null}
         </div>
         <PredictionVisualization currentTime={currentTime} duration={selectedAnnotation.duration} annotation={selectedAnnotation} labelSelected={currLabel} />
-        {selectedAnnotation.saliency_labels ? <PredictionSaliencyVisualization annotation={selectedAnnotation} /> : null}
+        {selectedAnnotation.saliency_labels ? <PredictionSaliencyVisualization annotation={selectedAnnotation} currentTime={currentTime} /> : null}
         {selectedAnnotation.search_domain_correlation ? <p>Search Domain Correlation: {selectedAnnotation.search_domain_correlation.toFixed(2)}</p> : null}
         {selectedAnnotation.ref_preds ? <PredictionRefVisualization currentTime={currentTime} duration={selectedAnnotation.duration} annotation={selectedAnnotation} /> : null}
         <PredictionVideoClip annotation={selectedAnnotation} onTimeUpdate={handleTimeUpdate} labelSelected={currLabel} taskType={taskType} />

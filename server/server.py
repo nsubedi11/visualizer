@@ -2,6 +2,7 @@
 from flask import Flask, request, jsonify
 import os
 import json
+import pickle
 import random
 import glob
 import sys
@@ -31,32 +32,58 @@ def read_json_file(file_name):
         print(f'Error reading or parsing the JSON file: {error}, {file_name}', file=sys.stderr)
         return None
 
-NLQ_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/nlq_val.json"
+
+
+def read_pickle_file(file_name):
+    try:
+        # Construct the file path
+        file_path = os.path.join(os.getcwd(), file_name)
+
+        # Read the file content
+        with open(file_path, 'rb') as file:
+            data = pickle.load(file)
+
+        # Return the parsed data
+        return data
+    except Exception as error:
+        # stderr
+        print(f'Error reading or parsing the pickle file: {error}, {file_name}', file=sys.stderr)
+        return None
+
+NLQ_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/nlq_val_annotated.json"
 NLQ_FEEDBACK_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/nlq_feedback_val.json"
-GOALSTEP_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/processed_goalstep_val_sorted.json"
-MOMENT_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/moments_val.json"
-GOALSTEP_Q_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/new_goalstep_val_with_nlq.json"
-HD_EPIC_Q_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/new_hd_epic_val_with_nlq.json"
+# GOALSTEP_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/processed_goalstep_val_sorted.json"
+# MOMENT_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/moments_val.json"
+GOALSTEP_Q_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/sampled_goalstep_val_with_nlq.json"
+GOALSTEP_FEEDBACK_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/gs_feedback_val.json"
+# HD_EPIC_Q_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/new_hd_epic_val_with_nlq.json"
+HD_EPIC_Q_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/sampled_hd_epic_train_with_nlq.json"
+HD_EPIC_FEEDBACK_GT_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/hd_epic_feedback_val.json"
 
 
 nlq_gt = read_json_file(NLQ_GT_PATH)
 nlq_feedback_gt = read_json_file(NLQ_FEEDBACK_GT_PATH)
-goalstep_gt = read_json_file(GOALSTEP_GT_PATH)
+# goalstep_gt = read_json_file(GOALSTEP_GT_PATH)
 goalstep_q_gt = read_json_file(GOALSTEP_Q_GT_PATH)
-moment_gt = read_json_file(MOMENT_GT_PATH)
+goalstep_feedback_gt = read_json_file(GOALSTEP_FEEDBACK_GT_PATH)
+# moment_gt = read_json_file(MOMENT_GT_PATH)
 hd_epic_q_gt = read_json_file(HD_EPIC_Q_GT_PATH)
+hd_epic_feedback_gt = read_json_file(HD_EPIC_FEEDBACK_GT_PATH)
 
 processed_nlq_gt = process_nlq_gt(nlq_gt)
 processed_nlq_feedback_gt = process_nlq_feedback_gt(nlq_feedback_gt)
-processed_goalstep_gt = process_nlq_gt(goalstep_gt, key="goalstep_queries")
-processed_moments_gt = process_moments_gt(moment_gt)
+# processed_goalstep_gt = process_nlq_gt(goalstep_gt, key="goalstep_queries")
+# processed_moments_gt = process_moments_gt(moment_gt)
 processed_goalstep_q_gt = process_nlq_gt(goalstep_q_gt, key="goalstep_nlq")
+processed_goalstep_feedback_gt = process_nlq_feedback_gt(goalstep_feedback_gt, key="goalstep_nlq_feedbacks")
+print("Len of processed_goalstep_feedback_gt:", len(processed_goalstep_feedback_gt))
 processed_hd_epic_q_gt = process_nlq_gt(hd_epic_q_gt, key="hd_epic_queries")
+processed_hd_epic_feedback_gt = process_nlq_feedback_gt(hd_epic_feedback_gt, key="hd_epic_nlq_feedbacks")
 
 assert nlq_gt is not None, "NLQ GT is None"
 assert nlq_feedback_gt is not None, "NLQ Feedback GT is None"
-assert goalstep_gt is not None, "Goalstep GT is None"
-assert moment_gt is not None, "Moment GT is None"
+# assert goalstep_gt is not None, "Goalstep GT is None"
+# assert moment_gt is not None, "Moment GT is None"
 assert goalstep_q_gt is not None, "Goalstep Query GT is None"
 
 TRAIN_DATA_PATH = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/cluster_moments_train_set.json"
@@ -96,7 +123,7 @@ def get_search_domain_data():
         length = None
         if v["contains_scores"] is not None:
             contains_scores = np.array(v["contains_scores"])
-            # contains_scores = gaussian_blur(contains_scores, k=15, sigma=5)
+            contains_scores = gaussian_blur(contains_scores, k=15, sigma=5)
             #min-max normalize
             if contains_scores.max() > contains_scores.min():
                 contains_scores = (contains_scores - contains_scores.min()) / (contains_scores.max() - contains_scores.min())
@@ -104,7 +131,7 @@ def get_search_domain_data():
             length = len(contains_scores)
         if v["not_contains_scores"] is not None:
             not_contains_scores = np.array(v["not_contains_scores"])
-            # not_contains_scores = gaussian_blur(not_contains_scores, k=15, sigma=5)
+            not_contains_scores = gaussian_blur(not_contains_scores, k=15, sigma=5)
             #min-max normalize
             if not_contains_scores.max() > not_contains_scores.min():
                 not_contains_scores = (not_contains_scores - not_contains_scores.min()) / (not_contains_scores.max() - not_contains_scores.min())
@@ -123,21 +150,21 @@ def get_search_domain_data():
                     en = en + 1
                 else:
                     st = st - 1
-            # if en-st < 10:
-            #     mid = (st+en)//2
-            #     st = max(0, mid-5)
-            #     en = min(length, mid+5)
+            if en-st < 10:
+                mid = (st+en)//2
+                st = max(0, mid-5)
+                en = min(length, mid+5)
             
             if v["contains_scores"] is not None:
                 std_contains_score = np.std(v["contains_scores"][st:en])
                 mean_contains_score = np.mean(v["contains_scores"][st:en])
                 contains_cutoff = mean_contains_score - 3 * std_contains_score
-                contains_mask = (np.array(v["contains_scores"]) >= contains_cutoff).astype(int)
+                contains_mask = (np.array(v["contains_scores"]) >= 0.2).astype(int)
             if v["not_contains_scores"] is not None:
                 std_not_contains_score = np.std(v["not_contains_scores"][st:en])
                 mean_not_contains_score = np.mean(v["not_contains_scores"][st:en])
                 not_contains_cutoff = mean_not_contains_score - 3 * std_not_contains_score
-                not_contains_mask = (np.array(v["not_contains_scores"]) >= not_contains_cutoff).astype(int)
+                not_contains_mask = (np.array(v["not_contains_scores"]) >= 0.2).astype(int)
             
             merged_mask = np.ones(length)
             if v["contains_scores"] is not None:
@@ -206,8 +233,8 @@ def check_files():
     print('Received directory path:', directory_path)
 
     # List of filenames to check
-    files_to_check = ['goalstep_val_pred.json', 'moment_val_pred.json', 'nlq_val_pred.json', 'nlq_feedback_val_pred.json', 'goalstep_nlq_val_pred.json', 'goalstep_nlq_feedback_val_pred.json', 'hd_epic_nlq_val_pred.json', 'hd_epic_nlq_feedback_val_pred.json']
-
+    # files_to_check = ['goalstep_val_pred.json', 'moment_val_pred.json', 'nlq_val_pred.json', 'nlq_feedback_val_pred.json', 'goalstep_nlq_val_pred.json', 'goalstep_nlq_feedback_val_pred.json', 'hd_epic_nlq_val_pred.json', 'hd_epic_nlq_feedback_val_pred.json']
+    files_to_check = ['goalstep_val_pred.pkl', 'moment_val_pred.pkl', 'nlq_val_pred.pkl', 'nlq_feedback_val_pred.pkl', 'goalstep_nlq_val_pred.pkl', 'goalstep_nlq_feedback_val_pred.pkl', 'hd_epic_nlq_val_pred.pkl', 'hd_epic_nlq_feedback_val_pred.pkl']
     # Validate the input
     if not directory_path or not os.path.isabs(directory_path):
         return jsonify({
@@ -236,39 +263,39 @@ def get_file_data():
     # filename
     file_name = os.path.basename(file_path)
 
-    if file_name == "nlq_val_pred.json":
+    if file_name == "nlq_val_pred.pkl":
         gt = processed_nlq_gt
         task_type = "nlq"
-    elif file_name == "goalstep_val_pred.json":
+    elif file_name == "goalstep_val_pred.pkl":
         gt = processed_goalstep_gt
         task_type = "goalstep"
-    elif file_name == "moment_val_pred.json":
+    elif file_name == "moment_val_pred.pkl":
         gt = processed_moments_gt
         task_type = "moments"
-    elif file_name == "nlq_feedback_val_pred.json":
+    elif file_name == "nlq_feedback_val_pred.pkl":
         gt = processed_nlq_feedback_gt
         task_type = "nlq_feedback"
-        ref_file_path = file_path.replace("nlq_feedback_val_pred.json", "nlq_val_pred.json")
+        ref_file_path = file_path.replace("nlq_feedback_val_pred.pkl", "nlq_val_pred.pkl")
         if os.path.exists(ref_file_path):
-            ref_pred_json = read_json_file(ref_file_path)
-    elif file_name == "goalstep_nlq_val_pred.json":
+            ref_pred_json = read_pickle_file(ref_file_path)
+    elif file_name == "goalstep_nlq_val_pred.pkl":
         gt = processed_goalstep_q_gt
         task_type = "goalstep_nlq"
-    elif file_name == "goalstep_nlq_feedback_val_pred.json":
-        gt = processed_goalstep_q_gt
+    elif file_name == "goalstep_nlq_feedback_val_pred.pkl":
+        gt = processed_goalstep_feedback_gt
         task_type = "goalstep_nlq_feedback"
-        ref_file_path = file_path.replace("goalstep_nlq_feedback_val_pred.json", "goalstep_nlq_val_pred.json")
+        ref_file_path = file_path.replace("goalstep_nlq_feedback_val_pred.pkl", "goalstep_nlq_val_pred.pkl")
         if os.path.exists(ref_file_path):
-            ref_pred_json = read_json_file(ref_file_path)
-    elif file_name == "hd_epic_nlq_val_pred.json":
+            ref_pred_json = read_pickle_file(ref_file_path)
+    elif file_name == "hd_epic_nlq_val_pred.pkl":
         gt = processed_hd_epic_q_gt
         task_type = "hd_epic_nlq"
-    elif file_name == "hd_epic_nlq_feedback_val_pred.json":
-        gt = processed_hd_epic_q_gt
+    elif file_name == "hd_epic_nlq_feedback_val_pred.pkl":
+        gt = processed_hd_epic_feedback_gt
         task_type = "hd_epic_nlq_feedback"
-        ref_file_path = file_path.replace("hd_epic_nlq_feedback_val_pred.json", "hd_epic_nlq_val_pred.json")
+        ref_file_path = file_path.replace("hd_epic_nlq_feedback_val_pred.pkl", "hd_epic_nlq_val_pred.pkl")
         if os.path.exists(ref_file_path):
-            ref_pred_json = read_json_file(ref_file_path)
+            ref_pred_json = read_pickle_file(ref_file_path)
     else:
         return jsonify({
             'error': 'Invalid file name. Please provide a valid file name.'
@@ -282,7 +309,7 @@ def get_file_data():
         }), 400
 
     # Read the JSON data from the specified file
-    json_data = read_json_file(file_path)
+    json_data = read_pickle_file(file_path)
 
     print("Reading file:", file_path)
 
@@ -293,6 +320,7 @@ def get_file_data():
         }), 404
 
     # sample 200 from list
+    random.seed(44241)
     if len(json_data["results"]) > 1000:
         json_data["results"] = random.sample(json_data["results"], 200)
 

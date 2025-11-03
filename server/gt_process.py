@@ -1,5 +1,7 @@
+import io
+import math
 import sys
-import json
+import lmdb
 import numpy as np
 from moments_labels import primary_lbl_name_to_idx
 
@@ -23,18 +25,16 @@ def process_nlq_gt(ground_truth, key="language_queries"):
             else:
                 clip_duration = clip_datum["video_end_sec"] - clip_datum["video_start_sec"]
             for ann_datum in clip_datum["annotations"]:
-                for idx, anno in enumerate(ann_datum[anno_key]):
+                for anno in ann_datum[anno_key]:
                     gt_anno = anno.copy()
+                    gt_data_key = anno["annotation_uid"]
                     if key == "goalstep_nlq":
-                        gt_data_key = f"{ann_datum['annotation_uid']}_goalstep-nlq_{idx}"
                         gt_anno["clip_span"] = [gt_anno["clip_start"], gt_anno["clip_end"]]
                         gt_anno["gt_spans"] = [[gt_anno["clip_start_sec"], gt_anno["clip_end_sec"]]]
                     elif key == "hd_epic_queries":
-                        gt_data_key = f"{ann_datum['annotation_uid']}_hd-epic_{idx}"
                         gt_anno["clip_span"] = [gt_anno["clip_start"], gt_anno["clip_end"]]
                         gt_anno["gt_spans"] = [[gt_anno["clip_start_sec"], gt_anno["clip_end_sec"]]]
                     else:
-                        gt_data_key = f"{ann_datum['annotation_uid']}_{idx}"
                         gt_anno["gt_spans"] = [[gt_anno["clip_start_sec"], gt_anno["clip_end_sec"]]]
                     gt_anno["clip_uid"] = clip_uid
                     gt_anno["duration"] = clip_duration
@@ -42,16 +42,16 @@ def process_nlq_gt(ground_truth, key="language_queries"):
                     gt_dict[gt_data_key] = gt_anno
     return gt_dict
 
-def process_nlq_feedback_gt(ground_truth):
+def process_nlq_feedback_gt(ground_truth, key="nlq_feedbacks"):
     gt_dict = {}
     for video_datum in ground_truth["videos"]:
         for clip_datum in video_datum["clips"]:
             clip_uid = clip_datum["clip_uid"]
             clip_duration = clip_datum["video_end_sec"] - clip_datum["video_start_sec"]
             for ann_datum in clip_datum["annotations"]:
-                for idx, anno in enumerate(ann_datum.get("nlq_feedbacks", [])):
+                for anno in ann_datum.get(key, []):
                     gt_anno = anno.copy()
-                    gt_data_key = f"{ann_datum['annotation_uid']}__{idx}"
+                    gt_data_key = anno["annotation_uid"]
                     gt_anno["clip_uid"] = clip_uid
                     gt_anno["duration"] = clip_duration
                     gt_anno["gt_spans"] = [[gt_anno["clip_start_sec"], gt_anno["clip_end_sec"]]]
@@ -80,6 +80,70 @@ def process_moments_gt(ground_truth):
                         gt_anno["labels"].append(primary_lbl_name_to_idx[label_data["label"].strip('"')])
             gt_dict[gt_data_key] = gt_anno
     return gt_dict
+
+def _gaussian_blur(x, k=15, sigma=3):
+    # generate 1D Gaussian kernel
+    half = k // 2
+    t = np.arange(-half, half + 1)
+    kernel = np.exp(-(t**2) / (2 * sigma**2))
+    kernel /= kernel.sum()
+    return np.convolve(x, kernel, mode='same')
+env = lmdb.open("/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/features/offline_lmdb/search_domain", readonly=True, lock=False, readahead=False, meminit=False)
+txn = env.begin()
+
+def _get_saliency_label_by_qid(narr_id, clip_extent, pred_timestamp):
+    if "feedback_earlier" in narr_id:
+        temporal_scores = np.ones(clip_extent[1]-clip_extent[0])
+        temporal_scores[pred_timestamp[0]:] = 0.0
+        return None, None, temporal_scores
+    if "feedback_later" in narr_id:
+        temporal_scores = np.ones(clip_extent[1]-clip_extent[0])
+        temporal_scores[:pred_timestamp[1]] = 0.0
+        return None, None, temporal_scores
+    dump = txn.get(narr_id.encode())
+    with io.BytesIO(dump) as reader:
+        try:
+            q_dump = np.load(reader, allow_pickle=True)
+        except Exception as e:
+            print(e)
+            print("Cant load narr_id: ", repr(narr_id))
+            exit(1)
+        contains_scores = q_dump['contains_scores']
+        not_contains_scores = q_dump['not_contains_scores']
+        temporal_scores = q_dump['temporal_scores']
+    
+    if contains_scores.ndim == 0:
+        contains_scores = None
+    if not_contains_scores.ndim == 0:
+        not_contains_scores = None
+    if temporal_scores.ndim == 0:
+        temporal_scores = None
+    
+    if all([x is None for x in [contains_scores, not_contains_scores, temporal_scores]]):
+        print("At least one of contains_scores, not_contains_scores, temporal_scores should not be None for narr_id: ", narr_id)
+        return np.ones(clip_extent[1]-clip_extent[0], dtype=np.float32)
+    
+    if contains_scores is not None:
+        contains_scores = contains_scores[clip_extent[0]:clip_extent[1]]
+        contains_scores = _gaussian_blur(contains_scores, k=15, sigma=5)
+        if contains_scores.max() > contains_scores.min():
+            contains_scores = (contains_scores - contains_scores.min()) / (contains_scores.max() - contains_scores.min())
+        length = len(contains_scores)
+    if not_contains_scores is not None:
+        not_contains_scores = not_contains_scores[clip_extent[0]:clip_extent[1]]
+        not_contains_scores = _gaussian_blur(not_contains_scores, k=15, sigma=5)
+        if not_contains_scores.max() > not_contains_scores.min():
+            not_contains_scores = (not_contains_scores - not_contains_scores.min()) / (not_contains_scores.max() - not_contains_scores.min())
+        not_contains_scores = 1 - not_contains_scores  # invert
+        length = len(not_contains_scores)
+    if temporal_scores is not None:
+        temporal_scores = temporal_scores[clip_extent[0]:clip_extent[1]]
+        length = len(temporal_scores)
+
+    assert length is not None, "At least one of contains_scores, not_contains_scores, temporal_scores should not be None"
+    
+    return contains_scores, not_contains_scores, temporal_scores
+    
 
 def merge_gt_pred(gt_dict, pred_json, max_pred_per_label=5, task_type="nlq", ref_pred_json=None):
     uid_to_pred = {}
@@ -115,11 +179,21 @@ def merge_gt_pred(gt_dict, pred_json, max_pred_per_label=5, task_type="nlq", ref
                 pred_saliency = pred_saliency.flatten().tolist()[:len(saliency_labels)]
                 pred_timestamp = np.array(pred_datum["pred_timestamp"])
                 vlen = round(pred_datum["vlen"] * 30/16)
-                
+                if task_type in ["nlq_feedback"]:
+                    contains_scores, not_contains_scores, temporal_scores = _get_saliency_label_by_qid(gt_data_key, (0, int(gt_dict[gt_data_key]["duration"]*30/16)), [int(pred_timestamp[0]*30/16), int(pred_timestamp[-1]*30/16)])
+                    gt_dict[gt_data_key]["contains_scores"] = contains_scores.tolist() if contains_scores is not None else None
+                    gt_dict[gt_data_key]["not_contains_scores"] = not_contains_scores.tolist() if not_contains_scores is not None else None
+                    gt_dict[gt_data_key]["temporal_scores"] = temporal_scores.tolist() if temporal_scores is not None else None
+
 
                 # print(len(pred_saliency), len(pred_timestamp), len(saliency_labels), vlen)
                 gt_dict[gt_data_key]["saliency_labels"] = saliency_labels
                 gt_dict[gt_data_key]["pred_saliency"] = pred_saliency
+                # cutoff at diff threshold [0.2, 0.5, 0.7]
+                if len(pred_saliency) > 0:
+                    gt_dict[gt_data_key]["pred_saliency_0.2"] = [1 if x >= 0.2 else 0 for x in pred_saliency]
+                    gt_dict[gt_data_key]["pred_saliency_0.5"] = [1 if x >= 0.5 else 0 for x in pred_saliency]
+                    gt_dict[gt_data_key]["pred_saliency_0.7"] = [1 if x >= 0.7 else 0 for x in pred_saliency]
                 gt_dict[gt_data_key]["pred_timestamp"] = pred_timestamp.tolist()
             for lbl in np.unique(pred_labels):
                 lbl = int(lbl)
@@ -168,9 +242,9 @@ def merge_gt_pred(gt_dict, pred_json, max_pred_per_label=5, task_type="nlq", ref
                 if task_type == "nlq_feedback":
                     ref_key = gt_data_key.split("__")[1]
                 elif task_type == "goalstep_nlq_feedback":
-                    ref_key = gt_data_key
+                    ref_key = gt_data_key.split("__")[1]
                 elif task_type == "hd_epic_nlq_feedback":
-                    ref_key = gt_data_key
+                    ref_key = gt_data_key.split("__")[1]
                 else:
                     raise ValueError(f"Invalid task type {task_type} for reference predictions")
                 if ref_key not in uid_to_pred:
@@ -202,3 +276,18 @@ def merge_gt_pred(gt_dict, pred_json, max_pred_per_label=5, task_type="nlq", ref
     gt_dict = {k: v for k, v in gt_dict.items() if ("pred_by_label" in v and v["pred_by_label"]) or ("pred_saliency" in v)}
     # return as list sorted by max overlap
     return sorted(gt_dict.values(), key=lambda x: x["max_overlap"])
+
+
+if __name__ == "__main__":
+    with open("/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/sampled_goalstep_train_with_nlq.json", "r") as f:
+        import json
+        ground_truth = json.load(f)
+    gt_dict = process_nlq_gt(ground_truth, key="goalstep_nlq")
+    pred_pickle = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/goalstep_nlq_train_preds.pkl"
+    import pickle
+    with open(pred_pickle, "rb") as f:
+        pred_json = pickle.load(f)
+    merged = merge_gt_pred(gt_dict, pred_json, task_type="goalstep_nlq")
+    for res in merged:
+        for pred in res["preds"]:
+            assert round(res["clip_start"],2) <= round(pred[0],2) <= round(pred[1],2) <= round(res["clip_end"],2), f"Prediction {pred} out of bounds for clip {res['clip_uid']} with clip_start {res['clip_start']} and clip_end {res['clip_end']}\n {res}"
