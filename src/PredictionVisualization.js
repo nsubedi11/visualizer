@@ -22,8 +22,8 @@ const PredictionVisualization = ({currentTime, duration, annotation, labelSelect
       svg.selectAll("*").remove();  // Clear previous content
     
       const width = 1200;
-      const height = 120;
-      const padding = 20;
+      const height = 200;
+      const padding = 40;
       const dotRadius = 4;
     
       svg.attr('width', width).attr('height', height);
