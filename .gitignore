@@ -24,3 +24,32 @@
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+
+# SLURM job logs
+slurm-*
+
+# Video/clip data (large binary assets)
+public/ego4d_clip/
+public/ego4d_video/
+public/hd_epic_video/
+public/nlq_compressed_video/
+public/tacos_video/
+
+# Server generated output
+server/clips_output/
+server/frames.tar.gz
+
+# Feedback and prediction data files
+feedback_collections/
+sampled_nlq_feedback.json
+filtered_new_sampled_nlq_feedback.json
+server/gs_feedback_pred_examples.json
+server/hd_epic_feedback_pred_examples.json
+server/nlq_feedback_pred_examples.json
+server/tutorial.json
+
+# Python cache
+__pycache__/
+
+# nohup output
+nohup.out

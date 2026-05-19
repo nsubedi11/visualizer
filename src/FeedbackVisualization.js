@@ -30,9 +30,11 @@ const FeedbackVisualization = ({currentTime, duration, annotation}) => {
       // schemeGreens colors for labels 
       const label_colors = d3.scaleOrdinal(d3.schemeGreens[9]);
         const gt_yPosition = yScale(0)
-        const span = annotation.gt_time
-        const gt_x0 = xScale(span[0]);
-        const gt_x1 = xScale(span[1]);
+        const gt_span = annotation.gt_span
+        const gt_x0 = xScale(gt_span[0]);
+        const gt_x1 = xScale(gt_span[1]);
+
+        const wrong_span = annotation.wrong_span
 
         console.log(annotation)
 
@@ -63,7 +65,7 @@ const FeedbackVisualization = ({currentTime, duration, annotation}) => {
 
 
       // Predicted times rectangles (different colors)
-      const time = annotation.pred_time
+      const time = annotation.wrong_span
         const x0 = xScale(time[0]);
         const x1 = xScale(time[1]);
         const i = 0

@@ -1,11 +1,13 @@
 import React, { useRef, useEffect, useState } from 'react';
+import { get_video_url } from './VideoUtils';
+
 
 const FeedbackVideoClip = ({ annotation, onTimeUpdate, dataset}) => {
   const videoRef = useRef(null);
   const [pauseTime, setPauseTime] = useState(null);
-  const videoSrc = `/${dataset}_clip/${annotation.clip_uid}.mp4`
-  const preds = [annotation.pred_time];
-  const gt_spans = [annotation.gt_time];
+  const videoSrc = get_video_url(annotation.task_type || "nlq", annotation.clip_uid);
+  const preds = [annotation.wrong_span];
+  const gt_spans = [annotation.gt_span];
 
   console.log(preds)
   console.log(gt_spans)

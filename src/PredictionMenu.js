@@ -1,12 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import PredictionVisualization from './PredictionVisualization';
 import PredictionSaliencyVisualization from './PredictionSaliencyVisualization'
+import PredictionSaliencyViz from './PredictionSaliencyViz';
 import PredictionRefVisualization from './PredictionRefVisualization';
 import PredictionVideoClip from './PredictionVideoClip';
 
 
 const PredictionMenu = () => {
-  const [path, setPath] = useState("/scratch/general/vast/u1472648/5967814/results/pred_mnaq_finetune/104536");
+  const [path, setPath] = useState("/scratch/general/vast/u1472648/7552381/results/pred_mnaq_finetune/89748");
   const [availableFiles, setAvailableFiles] = useState([]);
   const [annotations, setAnnotations] = useState(null);
   const [selectedAnnotation, setSelectedAnnotation] = useState(null);
@@ -89,7 +90,7 @@ const PredictionMenu = () => {
           ) : null}
         </div>
         <PredictionVisualization currentTime={currentTime} duration={selectedAnnotation.duration} annotation={selectedAnnotation} labelSelected={currLabel} />
-        {selectedAnnotation.saliency_labels ? <PredictionSaliencyVisualization annotation={selectedAnnotation} currentTime={currentTime} /> : null}
+        {selectedAnnotation.saliency_labels ? <PredictionSaliencyViz annotation={selectedAnnotation} currentTime={currentTime} /> : null}
         {selectedAnnotation.search_domain_correlation ? <p>Search Domain Correlation: {selectedAnnotation.search_domain_correlation.toFixed(2)}</p> : null}
         {selectedAnnotation.ref_preds ? <PredictionRefVisualization currentTime={currentTime} duration={selectedAnnotation.duration} annotation={selectedAnnotation} /> : null}
         <PredictionVideoClip annotation={selectedAnnotation} onTimeUpdate={handleTimeUpdate} labelSelected={currLabel} taskType={taskType} />

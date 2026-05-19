@@ -177,6 +177,15 @@ def merge_gt_pred(gt_dict, pred_json, max_pred_per_label=5, task_type="nlq", ref
                 saliency_labels = saliency_labels.flatten().tolist()
                 pred_saliency = np.array(pred_datum["pred_saliency"])
                 pred_saliency = pred_saliency.flatten().tolist()[:len(saliency_labels)]
+                # pred_temporal_scores = np.array(pred_datum["pred_temporal_scores"])
+                # pred_temporal_scores = pred_temporal_scores.flatten().tolist()[:len(saliency_labels)]
+                # pred_contains_scores = np.array(pred_datum["pred_contains_scores"])
+                # pred_contains_scores = pred_contains_scores.flatten().tolist()[:len(saliency_labels)]
+                # pred_not_contains_scores = np.array(pred_datum["pred_not_contains_scores"])
+                # pred_not_contains_scores = pred_not_contains_scores.flatten().tolist()[:len(saliency_labels)]
+                # gt_dict[gt_data_key]["pred_temporal_scores"] = pred_temporal_scores
+                # gt_dict[gt_data_key]["pred_contains_scores"] = pred_contains_scores
+                # gt_dict[gt_data_key]["pred_not_contains_scores"] = pred_not_contains_scores
                 pred_timestamp = np.array(pred_datum["pred_timestamp"])
                 vlen = round(pred_datum["vlen"] * 30/16)
                 if task_type in ["nlq_feedback"]:
@@ -274,20 +283,74 @@ def merge_gt_pred(gt_dict, pred_json, max_pred_per_label=5, task_type="nlq", ref
     #         gt_dict[key]["annotation_uid"] = key
     # remove missing keys
     gt_dict = {k: v for k, v in gt_dict.items() if ("pred_by_label" in v and v["pred_by_label"]) or ("pred_saliency" in v)}
+    #Filter examples where top 1 pred from reference has 0 tIoU but top 1 pred from current pred has >0 tIoU
+    # if ref_pred_json is not None:
+    #     filtered_gt_dict = {}
+    #     for k, v in gt_dict.items():
+    #         if "ref_preds" in v and v["ref_preds"]:
+    #             ref_top_pred = v["ref_preds"][0]
+    #             ref_tiou = 0.0
+    #             for gt_span in v["gt_spans"]:
+    #                 ref_tiou = max(ref_tiou, tIoU(ref_top_pred, gt_span))
+    #             curr_top_pred = v["preds"][0] if v["preds"] else None
+    #             curr_tiou = 0.0
+    #             if curr_top_pred is not None:
+    #                 for gt_span in v["gt_spans"]:
+    #                     curr_tiou = max(curr_tiou, tIoU(curr_top_pred, gt_span))
+    #             if (ref_tiou == 0.0 and curr_tiou > 0.0):
+    #                 filtered_gt_dict[k] = v
+    #     gt_dict = filtered_gt_dict
+    #     print(f"After filtering based on reference predictions, {len(gt_dict)} examples remain", file=sys.stderr)
     # return as list sorted by max overlap
     return sorted(gt_dict.values(), key=lambda x: x["max_overlap"])
 
 
 if __name__ == "__main__":
-    with open("/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/annotations/sampled_goalstep_train_with_nlq.json", "r") as f:
+    with open("/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/data/hd_epic_feedback_val.json", "r") as f:
         import json
         ground_truth = json.load(f)
-    gt_dict = process_nlq_gt(ground_truth, key="goalstep_nlq")
-    pred_pickle = "/uufs/chpc.utah.edu/common/home/alhalah-group1/users/nikesh/Ego4d_NLQ_baseline/NLQ_Feedback/goalstep_nlq_train_preds.pkl"
+    gt_dict = process_nlq_feedback_gt(ground_truth, key="hd_epic_nlq_feedbacks")
+    pred_pickle = "/scratch/general/vast/u1472648/7552381/results/pred_mnaq_finetune/89748/hd_epic_nlq_feedback_val_pred.pkl"
+    ref_pred_pickle = "/scratch/general/vast/u1472648/7552381/results/pred_mnaq_finetune/89748/hd_epic_nlq_val_pred.pkl"
     import pickle
     with open(pred_pickle, "rb") as f:
         pred_json = pickle.load(f)
-    merged = merge_gt_pred(gt_dict, pred_json, task_type="goalstep_nlq")
-    for res in merged:
-        for pred in res["preds"]:
-            assert round(res["clip_start"],2) <= round(pred[0],2) <= round(pred[1],2) <= round(res["clip_end"],2), f"Prediction {pred} out of bounds for clip {res['clip_uid']} with clip_start {res['clip_start']} and clip_end {res['clip_end']}\n {res}"
+    with open(ref_pred_pickle, "rb") as f:
+        ref_pred_json = pickle.load(f)
+    merged = merge_gt_pred(gt_dict, pred_json, ref_pred_json=ref_pred_json, task_type="nlq_feedback")
+
+    # filter 
+    ann_id_set = set([
+    "c664f078-9b34-4a58-b949-180ac4bc0980__e49ff3f1-0b57-490b-960d-51a7ccb6871e_0__d60e5a99-9747-4ba3-8bdc-faef937d4cbc_1__1",
+    "f562f1ab-0091-45a0-9e66-4de21d820675__283b3978-bd16-46a0-a3f0-4dd836066b17_1__283b3978-bd16-46a0-a3f0-4dd836066b17_2__0",
+    "grp-304735ba-6bf5-4d39-bcb5-0dabddb11d68__grp-304735ba-6bf5-4d39-bcb5-0dabddb11d68_0.0419921875_1377.2753255208331_goalstep-nlq_290__grp-304735ba-6bf5-4d39-bcb5-0dabddb11d68_0.0419921875_1377.2753255208331_goalstep-nlq_308__1",
+    "P06-20240510-090328__P06-20240510-090328_0_2016.5_hd-epic_756__P06-20240510-090328_0_2016.5_hd-epic_388__0",
+    "1d122be0-830e-42ca-a6a4-b8ae67b0e3bc__170019fa-e9e9-48f4-a93c-f561ce5f5114_5__170019fa-e9e9-48f4-a93c-f561ce5f5114_0__1",
+    "6dc84153-ab59-42c1-a091-7bca4d9cd542__1fa2f6c5-2f09-4e95-8ca4-845dc87becb1_2__random_5__0",
+    "e9becd62-c5ea-4104-9d81-781a78bb7dbe__5018d4f6-0f3c-4fac-be17-b6d79b938157_4__5018d4f6-0f3c-4fac-be17-b6d79b938157_4_pred-span__0",
+    "53c86be4-190d-4410-8750-179a7edc70b3__f52e21c1-e254-468a-aab2-e8e59dc39dd8_10__f52e21c1-e254-468a-aab2-e8e59dc39dd8_10_pred-span__1"
+    ])
+
+    filtered = [x for x in merged if x["annotation_uid"] in ann_id_set]
+    # make dict
+    filtered_dict = {}
+    for item in filtered:
+        print(item.keys())
+        gt_span = item["gt_spans"][0]
+        final_pred = item["preds"][0]
+        initial_pred = item["pred_exact_time"]
+        other_model_pred = item["ref_preds"][0]
+        clip_start = item.get("clip_start", 0.0)
+        filtered_dict[item["annotation_uid"]] = {
+            "clip_uid": item["clip_uid"],
+            "gt_span": [gt_span[0]+clip_start, gt_span[1]+clip_start],
+            "final_pred": [final_pred[0]+clip_start, final_pred[1]+clip_start],
+            "initial_pred": [initial_pred[0]+clip_start, initial_pred[1]+clip_start],
+            "other_model_pred": [other_model_pred[0]+clip_start, other_model_pred[1]+clip_start],
+        }
+    with open("hd_epic_feedback_pred_examples.json", "w") as f:
+        json.dump(filtered_dict, f, indent=4)
+
+
+
+    

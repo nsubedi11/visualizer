@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import SearchDomainVisualization from './SearchDomainVisualization';
+import SearchDomainViz from './SearchDomainViz';
 import SearchDomainVideoClip from './SearchDomainVideoClip';
 import SearchDomainRefVisualization from './SearchDomainRefVisualization';
 
@@ -39,7 +39,7 @@ const SearchDomainMenu = () => {
   if (selectedAnnotation) {
     return (
       <div className="App">
-        <SearchDomainVisualization annotation={selectedAnnotation} currentTime={currentTime}/>
+        <SearchDomainViz annotation={selectedAnnotation} currentTime={currentTime}/>
         {selectedAnnotation.ref_preds && (
           <SearchDomainRefVisualization annotation={selectedAnnotation} currentTime={currentTime} duration={selectedAnnotation.clip_span}/>
         )}
